@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import random
@@ -17,16 +18,100 @@ st.set_page_config(page_title="Simple Bank", page_icon="🏦", layout="centered"
 st.markdown(
     """
     <style>
-    .balance-card {
-        background: #0F5C4D;
-        color: #F4F7F5;
-        padding: 1.4rem 1.6rem;
-        border-radius: 10px;
-        margin-bottom: 1rem;
+    #MainMenu, footer, header[data-testid="stHeader"] { visibility: hidden; height: 0; }
+    .block-container { padding-top: 2rem; max-width: 760px; }
+    .stApp {
+        background:
+            radial-gradient(900px 400px at 85% -10%, rgba(45,212,167,0.14), transparent 60%),
+            radial-gradient(700px 400px at -10% 110%, rgba(56,189,248,0.10), transparent 60%),
+            #0B1115;
     }
-    .balance-card .label { font-size: 0.95rem; opacity: 0.8; }
-    .balance-card .amount { font-size: 2.4rem; font-weight: 700; line-height: 1.2; }
-    .balance-card .acc { font-size: 0.9rem; opacity: 0.8; margin-top: 0.4rem; }
+    h1, h2, h3 { letter-spacing: -0.02em; }
+
+    /* hero */
+    .hero { text-align: center; padding: 1.2rem 0 1.4rem; }
+    .hero .logo { font-size: 2.6rem; }
+    .hero h1 {
+        font-size: 2.8rem; font-weight: 800; margin: 0.2rem 0 0.4rem;
+        background: linear-gradient(90deg, #2DD4A7, #7DD3FC);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p { color: #93A7A3; font-size: 1.05rem; margin: 0; }
+    .pills { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+    .pill {
+        padding: .3rem .8rem; border-radius: 999px; font-size: .82rem;
+        background: rgba(45,212,167,.10); border: 1px solid rgba(45,212,167,.30); color: #7FE8C8;
+    }
+    .demo-note {
+        text-align: center; font-size: .82rem; color: #8AA19C; margin: .2rem 0 1rem;
+    }
+
+    /* forms as cards */
+    [data-testid="stForm"] {
+        background: #121C22; border: 1px solid #1F2E36; border-radius: 16px;
+        padding: 1.4rem 1.4rem 1rem; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .stTextInput input, .stNumberInput input {
+        border-radius: 10px !important; background: #0D161B !important;
+    }
+    .stButton > button, [data-testid="stFormSubmitButton"] > button {
+        border-radius: 10px; font-weight: 600; padding: .55rem 1.2rem;
+        transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
+        transform: translateY(-1px); box-shadow: 0 6px 18px rgba(45,212,167,.25);
+    }
+    button[kind="primary"], button[kind="primaryFormSubmit"] {
+        background: linear-gradient(90deg, #2DD4A7, #22B8CF) !important;
+        color: #06201A !important; border: none !important;
+    }
+    [data-baseweb="tab-list"] { gap: .4rem; }
+    [data-baseweb="tab"] { border-radius: 10px 10px 0 0; padding: .6rem 1.2rem; }
+
+    /* sidebar */
+    [data-testid="stSidebar"] { background: #0E161B; border-right: 1px solid #1F2E36; }
+    .side-user { display:flex; align-items:center; gap:.7rem; margin-bottom:.6rem; }
+    .avatar {
+        width: 44px; height: 44px; border-radius: 50%; display:flex; align-items:center;
+        justify-content:center; font-weight:700; color:#06201A;
+        background: linear-gradient(135deg, #2DD4A7, #7DD3FC);
+    }
+    .side-user .n { font-weight: 600; line-height: 1.1; }
+    .side-user .s { font-size: .78rem; color: #8AA19C; }
+
+    /* bank card */
+    .bank-card {
+        position: relative; overflow: hidden; border-radius: 20px; padding: 1.5rem 1.7rem;
+        color: #ECFFF9; margin-bottom: 1.2rem; min-height: 190px;
+        background: linear-gradient(135deg, #0F766E 0%, #0B4F55 55%, #123A5A 100%);
+        box-shadow: 0 18px 40px rgba(15,118,110,.35);
+    }
+    .bank-card::after {
+        content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
+        border-radius: 50%; background: rgba(255,255,255,.08);
+    }
+    .bank-card .top { display:flex; justify-content:space-between; align-items:center; }
+    .bank-card .brand { font-weight: 700; letter-spacing: .08em; font-size: .9rem; opacity: .9; }
+    .chip {
+        width: 42px; height: 30px; border-radius: 6px;
+        background: linear-gradient(135deg, #F7D774, #C99A2E);
+    }
+    .bank-card .label { margin-top: 1.1rem; font-size: .8rem; opacity: .75; }
+    .bank-card .amount { font-size: 2.6rem; font-weight: 800; line-height: 1.1; }
+    .bank-card .bottom { display:flex; justify-content:space-between; margin-top: 1.1rem; font-size: .85rem; }
+    .bank-card .mono { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; }
+    .bank-card .small { opacity: .7; font-size: .7rem; display:block; }
+
+    /* stat tiles + detail rows */
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+    .tile { background: #121C22; border: 1px solid #1F2E36; border-radius: 14px; padding: 1rem 1.1rem; }
+    .tile .k { color: #8AA19C; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
+    .tile .v { font-size: 1.15rem; font-weight: 600; margin-top: .2rem; word-break: break-word; }
+    .rows { background: #121C22; border: 1px solid #1F2E36; border-radius: 14px; overflow: hidden; }
+    .row { display:flex; justify-content:space-between; padding: .85rem 1.1rem; border-bottom: 1px solid #1B2830; }
+    .row:last-child { border-bottom: none; }
+    .row .k { color: #8AA19C; }
+    .row .v { font-weight: 600; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -183,28 +268,61 @@ def show_result(ok, message):
 
 
 def balance_card(user):
+    name = html.escape(user["name"]).upper()
+    acc = html.escape(user["accountNo."])
     st.markdown(
         f"""
-        <div class="balance-card">
+        <div class="bank-card">
+            <div class="top"><span class="brand">SIMPLE BANK</span><div class="chip"></div></div>
             <div class="label">Available balance</div>
             <div class="amount">{CURRENCY}{user['balance']:,}</div>
-            <div class="acc">Account {user['accountNo.']}</div>
+            <div class="bottom">
+                <div><span class="small">ACCOUNT NO.</span><span class="mono">{acc}</span></div>
+                <div style="text-align:right"><span class="small">HOLDER</span>{name}</div>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
+def tiles(items):
+    cells = "".join(
+        f'<div class="tile"><div class="k">{html.escape(k)}</div>'
+        f'<div class="v">{html.escape(str(v))}</div></div>'
+        for k, v in items
+    )
+    st.markdown(f'<div class="tiles">{cells}</div>', unsafe_allow_html=True)
+
+
+def detail_rows(items):
+    rows = "".join(
+        f'<div class="row"><span class="k">{html.escape(k)}</span>'
+        f'<span class="v">{html.escape(str(v))}</span></div>'
+        for k, v in items
+    )
+    st.markdown(f'<div class="rows">{rows}</div>', unsafe_allow_html=True)
+
+
 # ----------------------------------------------------------------------------
 # Signed-out view
 # ----------------------------------------------------------------------------
 def signed_out_view():
-    st.title("🏦 Simple Bank")
-    st.caption("Open an account, move money around and manage your details.")
-    st.info(
-        "This is a demo. Please don't enter real personal details, "
-        "and use a made-up PIN.",
-        icon="ℹ️",
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="logo">🏦</div>
+            <h1>Simple Bank</h1>
+            <p>Account kholo, paise jama karo, nikalo. Sab kuch ek jagah.</p>
+            <div class="pills">
+                <span class="pill">⚡ Instant account</span>
+                <span class="pill">💸 Deposit &amp; withdraw</span>
+                <span class="pill">🔒 PIN protected</span>
+            </div>
+        </div>
+        <div class="demo-note">Demo app: real details mat daalna, koi bhi fake PIN use karo.</div>
+        """,
+        unsafe_allow_html=True,
     )
 
     tab_login, tab_create = st.tabs(["Log in", "Open an account"])
@@ -245,14 +363,21 @@ def signed_out_view():
 # ----------------------------------------------------------------------------
 def signed_in_view(user):
     with st.sidebar:
-        st.markdown(f"### Hi, {user['name'].split()[0]} 👋")
-        page = st.radio(
-            "Menu",
-            ["Overview", "Deposit", "Withdraw", "My details", "Update details", "Close account"],
-            label_visibility="collapsed",
+        initial = html.escape(user["name"][:1].upper())
+        first = html.escape(user["name"].split()[0])
+        st.markdown(
+            f'<div class="side-user"><div class="avatar">{initial}</div>'
+            f'<div><div class="n">Hi, {first} 👋</div><div class="s">Welcome back</div></div></div>',
+            unsafe_allow_html=True,
         )
+        icons = {
+            "Overview": "🏠 Overview", "Deposit": "➕ Deposit", "Withdraw": "➖ Withdraw",
+            "My details": "👤 My details", "Update details": "✏️ Update details",
+            "Close account": "🗑️ Close account",
+        }
+        page = st.radio("Menu", list(icons), format_func=icons.get, label_visibility="collapsed")
         st.divider()
-        if st.button("Log out", use_container_width=True):
+        if st.button("Log out"):
             st.session_state.pop("account", None)
             st.rerun()
 
@@ -261,9 +386,7 @@ def signed_in_view(user):
     if page == "Overview":
         st.title("Overview")
         balance_card(user)
-        c1, c2 = st.columns(2)
-        c1.metric("Name", user["name"])
-        c2.metric("Email", user["email"] or "-")
+        tiles([("Name", user["name"]), ("Email", user["email"] or "-"), ("Contact", user["phone"])])
 
     elif page == "Deposit":
         st.title("Deposit")
@@ -296,16 +419,11 @@ def signed_in_view(user):
 
     elif page == "My details":
         st.title("My details")
-        st.table(
-            {
-                "Name": [user["name"]],
-                "Age": [user["age"]],
-                "Contact number": [user["phone"]],
-                "Email": [user["email"]],
-                "Account number": [user["accountNo."]],
-                "Balance": [f"{CURRENCY}{user['balance']:,}"],
-            }
-        )
+        detail_rows([
+            ("Name", user["name"]), ("Age", user["age"]), ("Contact number", user["phone"]),
+            ("Email", user["email"]), ("Account number", user["accountNo."]),
+            ("Balance", f"{CURRENCY}{user['balance']:,}"),
+        ])
 
     elif page == "Update details":
         st.title("Update details")
