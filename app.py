@@ -1,5 +1,6 @@
 import html
 import json
+from datetime import datetime
 import os
 import random
 import string
@@ -18,6 +19,8 @@ st.set_page_config(page_title="Simple Bank", page_icon="🏦", layout="centered"
 st.markdown(
     """
     <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+    html, body, .stApp, button, input { font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important; }
     #MainMenu, footer, header[data-testid="stHeader"] { visibility: hidden; height: 0; }
     .block-container { padding-top: 2rem; max-width: 760px; }
     .stApp {
@@ -112,6 +115,44 @@ st.markdown(
     .row:last-child { border-bottom: none; }
     .row .k { color: #8AA19C; }
     .row .v { font-weight: 600; }
+
+    /* ---- v3: motion + glass ---- */
+    @keyframes aurora { 0% {background-position: 0 0, 0 0, 0% 50%;} 50% {background-position: 0 0, 0 0, 100% 50%;} 100% {background-position: 0 0, 0 0, 0% 50%;} }
+    @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(-2deg); } }
+    @keyframes sweep { 0% { transform: translateX(-120%); } 60%,100% { transform: translateX(220%); } }
+    @keyframes fadeup { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    .stApp {
+        background:
+            radial-gradient(900px 420px at 85% -10%, rgba(45,212,167,0.20), transparent 60%),
+            radial-gradient(700px 420px at -10% 110%, rgba(125,211,252,0.16), transparent 60%),
+            linear-gradient(120deg, #0B1115, #0D2128, #0B1A2E, #0B1115) !important;
+        background-size: auto, auto, 300% 300% !important;
+        animation: aurora 20s ease infinite;
+    }
+    .block-container > div { animation: fadeup .55s ease both; }
+    [data-testid="stForm"], .tile, .rows {
+        background: rgba(255,255,255,.045) !important;
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255,255,255,.09) !important;
+    }
+    .tile { transition: transform .15s ease; } .tile:hover { transform: translateY(-3px); }
+    .hero h1 { font-size: 3.2rem; }
+    .bank-card { transition: transform .25s ease, box-shadow .25s ease; }
+    .bank-card:hover { transform: translateY(-4px) scale(1.012); box-shadow: 0 26px 60px rgba(45,212,167,.35); }
+    .bank-card::before {
+        content: ""; position: absolute; top: 0; left: 0; width: 40%; height: 100%;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent);
+        animation: sweep 5s ease-in-out infinite;
+    }
+    .bank-card.float { animation: floaty 5s ease-in-out infinite; max-width: 420px; margin: 0 auto 1.6rem; }
+    .act { display:flex; align-items:center; gap:.9rem; padding:.8rem 1rem; border-bottom:1px solid rgba(255,255,255,.06); }
+    .act:last-child { border-bottom: none; }
+    .act .ic { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; }
+    .act .ic.plus { background: rgba(45,212,167,.15); color:#2DD4A7; }
+    .act .ic.minus { background: rgba(251,113,133,.15); color:#FB7185; }
+    .act .t { flex:1; } .act .t b { display:block; } .act .t span { color:#8AA19C; font-size:.78rem; }
+    .act .amt { font-weight:800; } .amt.plus { color:#2DD4A7; } .amt.minus { color:#FB7185; }
+    .empty { text-align:center; color:#8AA19C; padding:1.4rem; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -193,6 +234,12 @@ def login(accountno, pin):
     return find_user(load_data(), accountno.strip(), int(pin))
 
 
+def log_tx(user, kind, amount):
+    tx = user.setdefault("transactions", [])
+    tx.append({"type": kind, "amount": amount, "time": datetime.now().strftime("%d %b, %I:%M %p")})
+    del tx[:-20]
+
+
 def deposit(accountno, amount):
     if amount <= 0 or amount > MAX_DEPOSIT:
         return False, f"Deposit must be between {CURRENCY}1 and {CURRENCY}{MAX_DEPOSIT:,}."
@@ -201,6 +248,7 @@ def deposit(accountno, amount):
     if user is None:
         return False, "Account not found."
     user["balance"] += amount
+    log_tx(user, "Deposit", amount)
     save_data(data)
     return True, f"Deposited {CURRENCY}{amount:,}."
 
@@ -215,6 +263,7 @@ def withdraw(accountno, amount):
     if user["balance"] < amount:
         return False, "Insufficient balance."
     user["balance"] -= amount
+    log_tx(user, "Withdrawal", amount)
     save_data(data)
     return True, f"Withdrew {CURRENCY}{amount:,}."
 
@@ -304,6 +353,22 @@ def detail_rows(items):
     st.markdown(f'<div class="rows">{rows}</div>', unsafe_allow_html=True)
 
 
+def activity(user):
+    tx = user.get("transactions", [])[::-1][:6]
+    if not tx:
+        body = '<div class="empty">Abhi koi transaction nahi. Pehla deposit karke dekho! 💸</div>'
+    else:
+        body = "".join(
+            f'<div class="act"><div class="ic {"plus" if t["type"] == "Deposit" else "minus"}">'
+            f'{"↓" if t["type"] == "Deposit" else "↑"}</div>'
+            f'<div class="t"><b>{html.escape(t["type"])}</b><span>{html.escape(t["time"])}</span></div>'
+            f'<div class="amt {"plus" if t["type"] == "Deposit" else "minus"}">'
+            f'{"+" if t["type"] == "Deposit" else "-"}{CURRENCY}{t["amount"]:,}</div></div>'
+            for t in tx
+        )
+    st.markdown(f'<div class="rows">{body}</div>', unsafe_allow_html=True)
+
+
 # ----------------------------------------------------------------------------
 # Signed-out view
 # ----------------------------------------------------------------------------
@@ -321,6 +386,20 @@ def signed_out_view():
             </div>
         </div>
         <div class="demo-note">Demo app: real details mat daalna, koi bhi fake PIN use karo.</div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        <div class="bank-card float">
+            <div class="top"><span class="brand">SIMPLE BANK</span><div class="chip"></div></div>
+            <div class="label">Available balance</div>
+            <div class="amount">₹12,345</div>
+            <div class="bottom">
+                <div><span class="small">ACCOUNT NO.</span><span class="mono">482aB#</span></div>
+                <div style="text-align:right"><span class="small">HOLDER</span>YOUR NAME</div>
+            </div>
+        </div>
         """,
         unsafe_allow_html=True,
     )
@@ -387,6 +466,8 @@ def signed_in_view(user):
         st.title("Overview")
         balance_card(user)
         tiles([("Name", user["name"]), ("Email", user["email"] or "-"), ("Contact", user["phone"])])
+        st.markdown("#### Recent activity")
+        activity(user)
 
     elif page == "Deposit":
         st.title("Deposit")
